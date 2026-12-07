@@ -1,0 +1,57 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Starlight Cartographer</title>
+<style>body{margin:0;background:#050914;color:#dbeafe;font-family:Georgia,serif}canvas{display:block;margin:auto;background:#071126}</style></head>
+<body><canvas id="c" width="1280" height="720"></canvas><script>
+const x=document.getElementById('c').getContext('2d'),W=1280,H=720;let T=0,keys={},log=['Survey log opened. Chart the seven unmapped worlds.','Fuel scoops hum. The drift is quiet.'],msg='';
+let seed=42,rnd=()=> (seed=(seed*1103515245+12345)%2147483648)/2147483648;
+const stars=Array.from({length:260},()=>({x:rnd()*2400,y:rnd()*1400,r:rnd()*1.8+.4,tw:rnd()*6}));
+const names=['Vesperine','Ondine','Kestrel-9','Marrow','Illyria','Tumbrel','Saffron Deep','Hollow Saint'];
+const cols=['#7dd3fc','#f0abfc','#fbbf24','#34d399','#f87171','#a78bfa','#fda4af','#93c5fd'];
+const planets=names.map((n,i)=>({n,x:260+i*265+(i%2)*70,y:190+((i*173)%430),r:34+(i*13)%30,c:cols[i],found:i<2,res:['crystal kelp','singing ice','amber gas','iron rain','glass coral','void salt','solar moss','echo ore'][i]}));
+let ship={x:180,y:520,vx:0,vy:0,a:-.4},fuel=86,credits=1240,hull=92,found=2,target=null,scan=0;
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+document.getElementById('c').onclick=e=>{let r=e.target.getBoundingClientRect();target={x:e.clientX-r.left+cam.x,y:e.clientY-r.top+cam.y}};
+let cam={x:0,y:0};
+function near(){return planets.find(p=>Math.hypot(p.x-ship.x,p.y-ship.y)<p.r+70)}
+function step(){T++;
+ if(keys.w||keys.arrowup){ship.vx+=Math.cos(ship.a)*.12;ship.vy+=Math.sin(ship.a)*.12;fuel-=.015}
+ if(keys.a||keys.arrowleft)ship.a-=.045; if(keys.d||keys.arrowright)ship.a+=.045;
+ if(keys.s||keys.arrowdown){ship.vx*=.94;ship.vy*=.94}
+ if(target){let dx=target.x-ship.x,dy=target.y-ship.y,d=Math.hypot(dx,dy);ship.a=Math.atan2(dy,dx);if(d>24){ship.vx+=dx/d*.09;ship.vy+=dy/d*.09;fuel-=.01}else target=null}
+ ship.x+=ship.vx;ship.y+=ship.vy;ship.vx*=.985;ship.vy*=.985;
+ ship.x=Math.max(40,Math.min(2360,ship.x));ship.y=Math.max(40,Math.min(1360,ship.y));
+ cam.x=Math.max(0,Math.min(1120,ship.x-W/2));cam.y=Math.max(0,Math.min(680,ship.y-H/2));
+ let p=near();
+ if(p&&keys.e&&!p.found){scan++;if(scan>45){p.found=1;found++;credits+=180+p.r*3;fuel=Math.min(100,fuel+14);log.unshift('Charted '+p.n+': '+p.res+' found. +'+(180+p.r*3)+' credits, fuel scooped.');scan=0;if(found===8)log.unshift('ATLAS COMPLETE — every world charted. You win!')}}else scan=Math.max(0,scan-2);
+ if(fuel<=0){fuel=35;hull-=12;log.unshift('Emergency tow! Hull patched, fuel bought on credit.');credits=Math.max(0,credits-200)}
+ draw(p);requestAnimationFrame(step)}
+function draw(p){let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b1030');g.addColorStop(.6,'#071126');g.addColorStop(1,'#160b2e');x.fillStyle=g;x.fillRect(0,0,W,H);
+ // nebula
+ for(let i=0;i<7;i++){let nx=(i*389-cam.x*.3)%W,ny=(i*211)%H,rg=x.createRadialGradient(nx,ny,0,nx,ny,240);rg.addColorStop(0,cols[i]+'33');rg.addColorStop(1,'transparent');x.fillStyle=rg;x.fillRect(nx-240,ny-240,480,480)}
+ stars.forEach(s=>{x.globalAlpha=.5+.5*Math.sin(T/20+s.tw);x.fillStyle='#e0f2fe';x.beginPath();x.arc(s.x-cam.x*.7,s.y-cam.y*.7,s.r,0,7);x.fill()});x.globalAlpha=1;
+ // route lines
+ x.strokeStyle='#38bdf855';x.setLineDash([6,8]);x.beginPath();planets.forEach((q,i)=>i?x.lineTo(q.x-cam.x,q.y-cam.y):x.moveTo(q.x-cam.x,q.y-cam.y));x.stroke();x.setLineDash([]);
+ planets.forEach(q=>{let px=q.x-cam.x,py=q.y-cam.y,rg=x.createRadialGradient(px-q.r*.4,py-q.r*.4,4,px,py,q.r);rg.addColorStop(0,'#ffffff');rg.addColorStop(.25,q.c);rg.addColorStop(1,'#111827');x.fillStyle=rg;x.beginPath();x.arc(px,py,q.r,0,7);x.fill();
+  x.strokeStyle=q.found?'#fbbf24':'#ffffff88';x.lineWidth=q.found?3:1;x.beginPath();x.ellipse(px,py,q.r*1.55,q.r*.42,-.35,0,7);x.stroke();
+  x.fillStyle='#fff';x.font='bold 17px Georgia';x.textAlign='center';x.fillText((q.found?'★ ':'? ')+q.n,px,py+q.r+26);x.font='13px Georgia';x.fillStyle='#bfdbfe';x.fillText(q.found?q.res:'uncharted — fly close, hold E',px,py+q.r+45)});
+ // ship
+ x.save();x.translate(ship.x-cam.x,ship.y-cam.y);x.rotate(ship.a);
+ if(keys.w||target){x.fillStyle='#f59e0b';x.beginPath();x.moveTo(-18,0);x.lineTo(-34-Math.random()*14,6);x.lineTo(-34-Math.random()*14,-6);x.fill()}
+ x.fillStyle='#e2e8f0';x.beginPath();x.moveTo(26,0);x.lineTo(-16,13);x.lineTo(-9,0);x.lineTo(-16,-13);x.closePath();x.fill();
+ x.fillStyle='#38bdf8';x.beginPath();x.arc(7,0,6,0,7);x.fill();x.fillStyle='#f43f5e';x.fillRect(-14,-19,12,6);x.fillRect(-14,13,12,6);x.restore();
+ if(p&&!p.found){x.fillStyle='#000a';x.fillRect(W/2-170,86,340,44);x.fillStyle='#fde68a';x.font='bold 19px Georgia';x.textAlign='center';x.fillText('Hold E to survey '+p.n+'  '+Math.round(scan/45*100)+'%',W/2,114)}
+ // HUD
+ x.fillStyle='#020617cc';x.fillRect(0,0,W,74);x.strokeStyle='#38bdf8';x.strokeRect(0,0,W,74);
+ x.textAlign='left';x.fillStyle='#fde68a';x.font='bold 30px Georgia';x.fillText('✦ STARLIGHT CARTOGRAPHER',24,46);
+ x.font='18px Georgia';x.fillStyle='#dbeafe';
+ x.fillText('⛽ Fuel '+Math.max(0,fuel).toFixed(0)+'%    ◈ Credits '+credits+'    ♥ Hull '+hull+'%    ★ Charted '+found+'/8',640,46);
+ // log
+ x.fillStyle='#020617bb';x.fillRect(18,H-168,560,150);x.strokeStyle='#475569';x.strokeRect(18,H-168,560,150);
+ x.fillStyle='#fbbf24';x.font='bold 16px Georgia';x.fillText('DISCOVERY LOG',34,H-140);x.fillStyle='#e2e8f0';x.font='15px Georgia';
+ log.slice(0,5).forEach((l,i)=>x.fillText('• '+l.slice(0,68),34,H-114+i*24));
+ // minimap + help
+ x.fillStyle='#020617bb';x.fillRect(W-268,H-168,250,150);x.strokeRect(W-268,H-168,250,150);
+ planets.forEach(q=>{x.fillStyle=q.found?'#fbbf24':'#64748b';x.beginPath();x.arc(W-268+q.x/2400*250,H-168+q.y/1400*150,4,0,7);x.fill()});
+ x.fillStyle='#fff';x.beginPath();x.arc(W-268+ship.x/2400*250,H-168+ship.y/1400*150,5,0,7);x.fill();
+ x.fillStyle='#bfdbfe';x.font='15px Georgia';x.textAlign='center';x.fillText('W thrust · A/D turn · S brake · Click: set course · E survey',W/2,H-14)}
+step();
+</script></body></html>
